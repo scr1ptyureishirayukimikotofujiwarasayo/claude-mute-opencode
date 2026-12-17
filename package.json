@@ -1,0 +1,32 @@
+{
+  "name": "opencode-claude-mute",
+  "version": "0.1.0",
+  "description": "Enforce the claude-mute skill on the active model via hooks, tools, and a guard skill so no model ignores it.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "skill"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "latest",
+    "@opencode/schema": "2.6.0"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "skill",
+    "enforcement",
+    "claude-mute"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}
