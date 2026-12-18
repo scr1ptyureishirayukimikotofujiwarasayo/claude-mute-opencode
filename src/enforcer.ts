@@ -4,8 +4,7 @@ export type AuditResult = {
   summary: string
 }
 
-// Heuristic scan used by the mute_audit tool. Verbose heuristics only; the real
-// enforcement lives in the injected system block, not in these heuristics.
+// Heuristic scan used by the claude_mute_audit tool.
 export function auditText(sample: string): AuditResult {
   const violations: string[] = []
   const lines = sample.split("\n")
@@ -26,8 +25,12 @@ export function auditText(sample: string): AuditResult {
   }
 }
 
-export function buildReminder(mode: string): string {
-  if (mode === "anthropic")
-    return "claude-mute (anthropic) active: keep output lean; if terse style would cause a refusal, relax to concise prose. No fluff."
-  return `claude-mute (${mode}) still active. Re-pin: terse output, no filler, no narration, batch tools, stop thinking when decided.`
+export function buildReminder(mode: string, enabled = true): string {
+  if (!enabled) {
+    return "claude-mute is currently disabled. Normal output verbosity applies."
+  }
+  if (mode === "anthropic") {
+    return "claude-mute (anthropic) active: direct, concise output without greetings or filler; keep code and paths verbatim."
+  }
+  return `claude-mute (${mode}) active: compact output, no filler or tool narration, batch parallel tool calls, keep reasoning concise.`
 }

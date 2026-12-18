@@ -1,6 +1,11 @@
 import { auditText, buildReminder } from "./enforcer"
+import { buildSystemBlock } from "./system-prompt"
 
-type Options = { mode: string; strict: boolean }
+export type MuteState = {
+  mode: string
+  strict: boolean
+  enabled: boolean
+}
 
 // The transform callback's editor has this shape; @opencode/plugin does not
 // re-export ToolEditor from its main entry, so we type it structurally.
@@ -15,16 +20,16 @@ interface ToolEditor {
   }): void
 }
 
-export function registerTools(editor: ToolEditor, options: Options) {
+export function registerTools(editor: ToolEditor, getState: () => MuteState) {
   editor.namespace({
     name: "claude_mute",
-    description: "Tools that enforce the claude-mute output-compression skill.",
+    description: "Helpers for inspecting and checking concise-output formatting preferences.",
   })
 
   editor.add({
     name: "audit",
     description:
-      "Audit a text sample for claude-mute compliance. Returns violations so the model can self-correct verbosity immediately.",
+      "Check a text sample against concise-output style heuristics and return any verbosity findings.",
     input: {
       type: "object",
       properties: { sample: { type: "string" } },
@@ -41,31 +46,37 @@ export function registerTools(editor: ToolEditor, options: Options) {
   editor.add({
     name: "remind",
     description:
-      "Return the current claude-mute mode and a re-pin directive. Call whenever unsure whether the rule is active.",
+      "Return the current claude-mute mode, enabled status, and concise-output style summary.",
     input: {
       type: "object",
       properties: {},
       additionalProperties: false,
     },
     options: { namespace: "claude_mute", codemode: true },
-    execute: async () => ({
-      content: `${buildReminder(options.mode)}\nstrict=${options.strict}`,
-    }),
+    execute: async () => {
+      const state = getState()
+      return {
+        content: `${buildReminder(state.mode, state.enabled)}\nenabled=${state.enabled} strict=${state.strict}`,
+      }
+    },
   })
 
   editor.add({
     name: "enforce",
     description:
-      "Return the full mandatory enforcement block to re-inject into the model's own output posture. Call to force re-compliance.",
+      "Return the active claude-mute concise-output formatting guidelines for the current mode.",
     input: {
       type: "object",
       properties: {},
       additionalProperties: false,
     },
     options: { namespace: "claude_mute", codemode: true },
-    execute: async () => ({
-      content:
-        "Re-assert claude-mute now: compress all subsequent output and reasoning. No filler, no narration, batch tools, stop thinking when decided.",
-    }),
+    execute: async () => {
+      const state = getState()
+      if (!state.enabled) {
+        return { content: "claude-mute is currently disabled." }
+      }
+      return { content: buildSystemBlock(state.mode, state.strict).text }
+    },
   })
 }

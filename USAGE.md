@@ -1,6 +1,6 @@
 # Usage
 
-`opencode-claude-mute` enforces the [claude-mute](./skill/SKILL.md) skill on the active model. It runs automatically once loaded — no commands required.
+`opencode-claude-mute` applies the [claude-mute](./skill/SKILL.md) concise-output formatting preferences on the active model. It runs automatically once loaded — no commands required.
 
 ## Install
 
@@ -27,32 +27,32 @@ opencode plugin add opencode-claude-mute
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `mode` | `"lite"` `"mute"` `"ultra"` `"code"` `"anthropic"` | `"mute"` | Output compression style |
-| `strict` | boolean | `true` | Prepend non-negotiable `MANDATORY` header |
+| `strict` | boolean | `true` | Consistent per-reply adherence phrasing on non-Anthropic models |
 
 ### Modes
 
-- `lite` — concise sentences, no filler.
+- `lite` — concise prose, no filler.
 - `mute` — telegraphic fragments, drop articles/copulas.
-- `ultra` — symbols only (`->`, `!=`, `ok`), minimal nouns.
+- `ultra` — compact notation (`->`, `!=`, `ok`), minimal nouns.
 - `code` — diff/code/commands only.
-- `anthropic` — Anthropic-only: concise output, refusal-safe auto-adjustment (softens terse rules instead of refusing).
+- `anthropic` — direct concise output without greetings or filler.
 
-## Enforcement layers
+## How it works
 
-1. **prompt hook** — pins directive into every incoming prompt.
-2. **context hook** — appends block to every agent-loop model call (survives compaction/model switch).
-3. **tools** — `claude_mute_audit`, `claude_mute_remind`, `claude_mute_enforce`.
-4. **guard skill** — `claude-mute-guard` (`autoinvoke: true`).
-5. **commands** — real slash commands: `/anthropic on|off`, `/mute [lite|mute|ultra|code|anthropic] on|off`, `/unmute`.
+1. **context hook** — appends the style directive to `event.system` on every model call (survives compaction/model switch) and auto-detects Anthropic/Claude models via `event.model`.
+2. **prompt hook** — handles inline `stop mute` without injecting text into user prompts.
+3. **tools** — `claude_mute_audit`, `claude_mute_remind`, `claude_mute_enforce` (live state).
+4. **skill** — `claude-mute-guard` (refreshed via `ctx.skill.reload()` when toggled).
+5. **commands** — `/mute [lite|mute|ultra|code|anthropic] on|off`, `/anthropic on|off`, `/unmute`.
 
-## User overrides (from the skill)
+## User controls
 
-- `/unmute` or `stop mute` — release the model from mute.
+- `/unmute` or `stop mute` — disable claude-mute and restore normal verbosity.
 - `/mute lite on|off` — toggle lite mode.
 - `/mute mute on|off` — toggle mute mode.
 - `/mute ultra on|off` — toggle ultra mode.
 - `/mute code on|off` — toggle code mode.
-- `/anthropic on|off` — toggle the Anthropic-only refusal-safe mode.
+- `/anthropic on|off` — toggle direct concise mode.
 
 ## Activation
 

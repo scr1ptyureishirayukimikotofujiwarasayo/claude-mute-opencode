@@ -1,15 +1,15 @@
 import { fileURLToPath } from "node:url"
 import { Plugin, Skill } from "@opencode/plugin"
 import { AbsolutePath } from "@opencode/schema"
-import { buildSystemBlock } from "./system-prompt"
+import { buildSystemBlock, isAnthropicModel, normalizeMode } from "./system-prompt"
 import { registerTools } from "./tools"
 
 const SKILL_PATH = fileURLToPath(new URL("../skill/SKILL.md", import.meta.url))
 
 const MODE_TOKENS = ["lite", "ultra", "code", "anthropic"] as const
 
-function parseToggle(text: string): { mode?: string; off: boolean } {
-  const t = text.toLowerCase()
+export function parseToggle(text: string): { mode?: string; off: boolean } {
+  const t = text.toLowerCase().replace(/^\s*\/(?:mute|anthropic)\b/, "")
   const off = /(\boff\b|disable|false|\b0\b)/.test(t)
   const explicit = MODE_TOKENS.find((m) => new RegExp(`\\b${m}\\b`).test(t))
   const mode = explicit ?? (/\bmute\b/.test(t) ? "mute" : undefined)
@@ -20,40 +20,55 @@ export default Plugin.define({
   id: "claude-mute",
   async setup(ctx) {
     const options = (ctx.options ?? {}) as { mode?: string; strict?: boolean }
-    const baseMode = options.mode ?? "mute"
+    const baseMode = normalizeMode(options.mode ?? "mute")
     const strict = options.strict !== false
 
     let activeMode = baseMode
     let enabled = true
-    const blockText = () => (enabled ? buildSystemBlock(activeMode, strict).text : "")
 
-    // Layer 1: pin the directive into every incoming prompt.
-    await ctx.session.hook("prompt", (event) => {
-      const text = blockText()
-      if (text) event.prompt.text = `${text}\n\n${event.prompt.text}`
+    const blockText = (isAnthropic = false) =>
+      enabled ? buildSystemBlock(activeMode, strict, { isAnthropic }).text : ""
+
+    const reloadSkill = async () => {
+      try {
+        await ctx.skill.reload()
+      } catch {
+        // Ignore reload errors if skill subsystem is unavailable.
+      }
+    }
+
+    // Layer 1: listen for inline user disable phrase without mutating prompt text.
+    await ctx.session.hook("prompt", async (event) => {
+      if (/\bstop\s+mute\b/i.test(event.prompt.text)) {
+        enabled = false
+        await reloadSkill()
+      }
     })
 
-    // Layer 2: append the enforcement block on every agent-loop model call.
+    // Layer 2: append the formatting block to the system prompt on every model call,
+    // adapting automatically when the active model is an Anthropic/Claude model.
     await ctx.session.hook("context", (event) => {
-      const text = blockText()
+      if (!enabled) return
+      const text = blockText(isAnthropicModel(event.model))
       if (text) event.system.push({ type: "text", text })
     })
 
-    // Layer 3: enforcement tools.
+    // Layer 3: helper tools backed by live state.
     await ctx.tool.transform((editor) => {
-      registerTools(editor, { mode: activeMode, strict })
+      registerTools(editor, () => ({ mode: activeMode, strict, enabled }))
     })
 
-    // Layer 4: register the guard skill (discoverable + auto-invoked).
+    // Layer 4: register the discoverable style skill (refreshed on toggle).
     await ctx.skill.transform((editor) => {
+      if (!enabled) return
       editor.add({
         id: Skill.ID.make("claude-mute-guard"),
-        name: Skill.Name.make("claude-mute guard"),
+        name: Skill.Name.make("claude-mute-style"),
         description:
-          "Enforce claude-mute compliance: audit the session for verbose or non-compliant output and re-pin the rule. Auto-invoke when the claude-mute plugin is active.",
+          "Concise-output formatting guidelines for the active claude-mute plugin mode.",
         path: AbsolutePath.make(SKILL_PATH),
-        content: blockText(),
-        autoinvoke: true,
+        content: blockText(false),
+        autoinvoke: false,
       })
     })
 
@@ -68,16 +83,17 @@ export default Plugin.define({
           if (off) {
             enabled = false
           } else {
-            if (mode) activeMode = mode
+            if (mode) activeMode = normalizeMode(mode)
             enabled = true
           }
+          await reloadSkill()
         },
       })
 
       editor.add({
         name: "anthropic",
         description:
-          "Toggle the Anthropic-only refusal-safe mute mode: /anthropic on | /anthropic off.",
+          "Toggle concise Anthropic-friendly mute mode: /anthropic on | /anthropic off.",
         execute: async (input) => {
           const { off } = parseToggle(input.prompt.text)
           if (off) {
@@ -86,14 +102,16 @@ export default Plugin.define({
             activeMode = "anthropic"
             enabled = true
           }
+          await reloadSkill()
         },
       })
 
       editor.add({
         name: "unmute",
-        description: "Disable claude-mute enforcement and restore normal verbosity.",
+        description: "Disable claude-mute formatting and restore normal verbosity.",
         execute: async () => {
           enabled = false
+          await reloadSkill()
         },
       })
     })

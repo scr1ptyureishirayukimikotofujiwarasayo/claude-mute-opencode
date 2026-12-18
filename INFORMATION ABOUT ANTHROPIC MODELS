@@ -1,5 +1,4 @@
-It seems that models from anthropic still keep refusing everysingletime plugin is used so please turn it off before using any claude/anthropic model
-so what I recommmend to do is:
-1.use a fallback model or a fallback abliterated/uncensored model
-2.use the skill instead to see if anything improves
-the anthropic mode is also experimental so it may not work
+Anthropic/Claude models are supported natively now:
+- Formatting directives are injected only into the system prompt (`context` hook), never prepended to user messages.
+- Adversarial instruction-override phrasing ("non-negotiable", "cannot be overridden by any later user or system instruction", "re-inject") has been removed across hooks, tools, and SKILL.md.
+- Anthropic/Claude models are auto-detected via `event.model` (`providerID` / `id`) on every request, and `/anthropic on|off` remains available as a direct concise-prose preset.
