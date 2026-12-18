@@ -43,6 +43,7 @@ opencode plugin add opencode-claude-mute
 2. **context hook** — appends block to every agent-loop model call (survives compaction/model switch).
 3. **tools** — `claude_mute_audit`, `claude_mute_remind`, `claude_mute_enforce`.
 4. **guard skill** — `claude-mute-guard` (`autoinvoke: true`).
+5. **commands** — real slash commands: `/anthropic on|off`, `/mute [lite|mute|ultra|code|anthropic] on|off`, `/unmute`.
 
 ## User overrides (from the skill)
 
