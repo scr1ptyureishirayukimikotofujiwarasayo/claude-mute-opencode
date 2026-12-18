@@ -2,3 +2,4 @@ It seems that models from anthropic still keep refusing everysingletime plugin i
 so what I recommmend to do is:
 1.use a fallback model or a fallback abliterated/uncensored model
 2.use the skill instead to see if anything improves
+the anthropic mode is also experimental so it may not work
