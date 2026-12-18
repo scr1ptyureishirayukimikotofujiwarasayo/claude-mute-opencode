@@ -46,7 +46,7 @@ export function buildSystemBlock(
   const header = anthropicStyle
     ? `Formatting preference (user-configured claude-mute, mode: ${resolvedMode}):`
     : strict
-      ? `Output style (user-configured claude-mute, mode: ${resolvedMode}):`
+      ? `MANDATORY (non-negotiable, applies to every response including this one; user-configured claude-mute, mode: ${resolvedMode}):`
       : `Output style preference (claude-mute, mode: ${resolvedMode}):`
 
   const lead = anthropicStyle
