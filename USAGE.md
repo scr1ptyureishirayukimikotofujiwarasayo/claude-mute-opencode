@@ -26,7 +26,7 @@ opencode plugin add opencode-claude-mute
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `mode` | `"lite"` `"mute"` `"ultra"` `"code"` | `"mute"` | Output compression style |
+| `mode` | `"lite"` `"mute"` `"ultra"` `"code"` `"anthropic"` | `"mute"` | Output compression style |
 | `strict` | boolean | `true` | Prepend non-negotiable `MANDATORY` header |
 
 ### Modes
@@ -35,6 +35,7 @@ opencode plugin add opencode-claude-mute
 - `mute` — telegraphic fragments, drop articles/copulas.
 - `ultra` — symbols only (`->`, `!=`, `ok`), minimal nouns.
 - `code` — diff/code/commands only.
+- `anthropic` — Anthropic-only: concise output, refusal-safe auto-adjustment (softens terse rules instead of refusing).
 
 ## Enforcement layers
 
@@ -50,6 +51,7 @@ opencode plugin add opencode-claude-mute
 - `/mute mute on|off` — toggle mute mode.
 - `/mute ultra on|off` — toggle ultra mode.
 - `/mute code on|off` — toggle code mode.
+- `/anthropic on|off` — toggle the Anthropic-only refusal-safe mode.
 
 ## Activation
 

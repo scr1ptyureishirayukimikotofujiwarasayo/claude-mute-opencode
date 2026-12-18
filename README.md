@@ -38,7 +38,7 @@ Configure via the object form in `opencode.jsonc`:
 }
 ```
 
-- `mode` — `"lite"`, `"mute"`, `"ultra"`, or `"code"` (default `"mute"`).
+- `mode` — `"lite"`, `"mute"`, `"ultra"`, `"code"`, or `"anthropic"` (default `"mute"`).
 - `strict` — when `true`, prepends a hard, non-negotiable directive block (default `true`).
 
 ## Usage

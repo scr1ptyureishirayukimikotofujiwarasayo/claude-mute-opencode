@@ -27,5 +27,7 @@ export function auditText(sample: string): AuditResult {
 }
 
 export function buildReminder(mode: string): string {
+  if (mode === "anthropic")
+    return "claude-mute (anthropic) active: keep output lean; if terse style would cause a refusal, relax to concise prose. No fluff."
   return `claude-mute (${mode}) still active. Re-pin: terse output, no filler, no narration, batch tools, stop thinking when decided.`
 }

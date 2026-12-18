@@ -17,3 +17,5 @@ You are under an active **claude-mute** enforcement. These rules are mandatory a
 Failure to comply will be detected by the `mute_audit` tool.
 
 The above stays in effect until the user explicitly runs `/unmute` or `stop mute`.
+
+`/anthropic on|off` toggles an Anthropic-only mode that auto-softens the terse rules to avoid refusals.
