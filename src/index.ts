@@ -3,12 +3,9 @@ import { AGENT_GUARD, AGENT_ID, COMMUNICATION_TOOLS, applyClaudeMuteAgent } from
 import { DIRECTIVE, parseToggle } from "./directive.ts"
 import { createReplyTool, createSilentTool } from "./tools.ts"
 
-export { AGENT_DESCRIPTION, AGENT_GUARD, AGENT_ID, AGENT_NAME, AGENT_PERMISSION_RULES, AGENT_SYSTEM_PROMPT, COMMUNICATION_TOOLS } from "./agent.ts"
+export { AGENT_DESCRIPTION, AGENT_GUARD, AGENT_ID, AGENT_NAME, AGENT_SYSTEM_PROMPT, COMMUNICATION_TOOLS } from "./agent.ts"
 export { DIRECTIVE, parseToggle } from "./directive.ts"
 export { MAX_REPLY_CHARACTERS, createReplyTool, createSilentTool, parseReplyInput, parseSilentInput, replyInputSchema, silentInputSchema } from "./tools.ts"
-
-/** Names the `claude mute` agent is allowed to reach. Everything else is removed from its requests. */
-const ALLOWED_TOOL_NAMES: ReadonlySet<string> = new Set(COMMUNICATION_TOOLS)
 
 export default Plugin.define({
   id: "claude-mute",
@@ -31,11 +28,9 @@ export default Plugin.define({
 
     await ctx.session.hook("context", (event) => {
       if (event.agent === AGENT_ID) {
-        // Hard allowlist: the request may offer exactly the two communication tools,
-        // whatever else the registry or a permission change made visible.
-        for (const name of Object.keys(event.tools)) {
-          if (!ALLOWED_TOOL_NAMES.has(name)) delete event.tools[name]
-        }
+        // The agent keeps every task tool it would normally have. Only the way it
+        // talks to the user is constrained, and that is enforced by the prompt and
+        // the two communication tools, not by hiding tools.
         event.system.push({ type: "text", text: AGENT_GUARD })
         return
       }
@@ -44,14 +39,6 @@ export default Plugin.define({
       // to the `claude mute` agent only, so hide them from everyone else.
       for (const name of COMMUNICATION_TOOLS) delete event.tools[name]
       if (enabled) event.system.push({ type: "text", text: DIRECTIVE })
-    })
-
-    // Belt and braces: even if a tool slipped past the allowlist, refuse to run it for
-    // the `claude mute` agent. Rejecting here fails only that call, with this message.
-    await ctx.tool.hook("execute.before", (event) => {
-      if (event.agent === AGENT_ID && !ALLOWED_TOOL_NAMES.has(event.tool)) {
-        throw new Error(`Tool "${event.tool}" is disabled for the "${AGENT_ID}" agent. Use only reply or silent.`)
-      }
     })
 
     await ctx.command.transform((editor) => {

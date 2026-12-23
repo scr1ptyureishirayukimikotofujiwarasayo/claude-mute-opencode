@@ -15,11 +15,11 @@ description: Aggressively minimize visible output and reasoning tokens.
 
 ## `claude mute` agent
 
-The plugin also registers an agent named exactly `claude mute`. It cannot use this skill or any other tool except `reply` and `silent`, which are its only way to speak to the user. Use it when the answer needs no workspace access.
+The plugin also registers an agent named exactly `claude mute`. It keeps the full normal task toolset (`read`, `edit`, `write`, `patch`, `glob`, `grep`, `shell`, web tools, MCP tools, `skill`, `subagent`, and so on) for doing the work, including this skill. Only its communication with the user is restricted to two tools:
 
-- `reply` takes an optional `text` string (at most 2000 characters; may be empty) and shows it to the user.
+- `reply` takes an optional `text` string (at most 2000 characters; may be empty) and shows it to the user. This is the only valid way to answer the user; ordinary assistant prose is not a reply.
 - `silent` takes no arguments and ends the turn without user-visible text.
-- Its system prompt already requires minimal reasoning, terse text, and no preamble or sign-off.
+- Its system prompt already requires minimal internal reasoning, terse reply text, and no preamble or sign-off, while keeping code, paths, and necessary warnings exact.
 
 ## Controls
 

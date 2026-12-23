@@ -1,7 +1,7 @@
 {
   "name": "opencode-claude-mute",
   "version": "0.1.0",
-  "description": "Token-saving OpenCode agent `claude mute` that talks only through the reply and silent tools, plus a simple mute mode for regular agents.",
+  "description": "Token-saving OpenCode agent `claude mute` with full task tools that talks to the user only through the reply and silent tools, plus a simple mute mode for regular agents.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

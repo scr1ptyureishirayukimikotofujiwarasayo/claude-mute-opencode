@@ -3,7 +3,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/claude-mute-opencode"],
-  // Optional: start new sessions on the token-frugal agent. It can only talk to the
-  // user through the `reply` and `silent` tools; every other tool is denied for it.
+  // Optional: start new sessions on the token-frugal agent. It keeps the normal
+  // task tools (files, shell, search, MCP, ...) and talks to the user only through
+  // the `reply` and `silent` tools.
   "default_agent": "claude mute"
 }

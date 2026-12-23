@@ -6,7 +6,6 @@ import plugin, {
   AGENT_GUARD,
   AGENT_ID,
   AGENT_NAME,
-  AGENT_PERMISSION_RULES,
   AGENT_SYSTEM_PROMPT,
   COMMUNICATION_TOOLS,
 } from "../src/index.ts"
@@ -30,6 +29,26 @@ function effectiveEffect(rules: readonly Rule[], action: string, resource: strin
   for (const rule of rules) if (matches(rule.action, action) && matches(rule.resource, resource)) effect = rule.effect
   return effect
 }
+
+const TASK_ACTIONS = [
+  "read",
+  "edit",
+  "write",
+  "patch",
+  "glob",
+  "grep",
+  "shell",
+  "webfetch",
+  "websearch",
+  "question",
+  "subagent",
+  "skill",
+  "execute",
+  "generate_image",
+  "external_directory",
+  "mcp_server_tool",
+  "some_future_tool",
+]
 
 describe("claude mute agent registration", () => {
   it("is the only agent the plugin adds", async () => {
@@ -64,89 +83,108 @@ describe("claude mute agent registration", () => {
   })
 })
 
-describe("claude mute instructions", () => {
-  it("demand minimal reasoning, terse replies, no preamble or sign-off", async () => {
+describe("claude mute keeps its general tools", () => {
+  it("leaves the default allow-all permission policy in place", async () => {
     const harness = await setupPlugin()
     const agent = resolveAgents(harness).get(AGENT_ID)
-    const prompt: string = agent.system
+    const defaults = Agent.Info.default(Agent.ID.make(AGENT_ID))
 
-    assert.match(prompt, /only tools you can use are `reply` and `silent`/i)
-    assert.match(prompt, /Every other tool is disabled/i)
-    assert.match(prompt, /Never write user-visible text outside a tool call/i)
+    assert.deepEqual(agent.permissions, defaults.permissions, "the plugin must not overwrite permissions")
+    assert.ok(
+      !agent.permissions.some((rule: Rule) => rule.action === "*" && rule.effect === "deny"),
+      "there must be no blanket deny rule",
+    )
+    assert.ok(
+      !agent.permissions.some((rule: Rule) => TASK_ACTIONS.includes(rule.action) && rule.effect === "deny"),
+      "no task tool action may be denied",
+    )
+  })
+
+  it("resolves every task tool action to allow under the agent policy", async () => {
+    const harness = await setupPlugin()
+    const agent = resolveAgents(harness).get(AGENT_ID)
+
+    for (const action of TASK_ACTIONS) {
+      assert.equal(effectiveEffect(agent.permissions, action, "*"), "allow", action)
+      assert.equal(effectiveEffect(agent.permissions, action, "some/resource"), "allow", action)
+    }
+    for (const action of COMMUNICATION_TOOLS) {
+      assert.equal(effectiveEffect(agent.permissions, action, "*"), "allow", action)
+    }
+  })
+
+  it("keeps user-configured permissions and model for an existing claude mute agent", async () => {
+    const harness = await setupPlugin()
+    const existing = structuredClone(Agent.Info.default(Agent.ID.make(AGENT_ID))) as any
+    existing.model = { providerID: "anthropic", id: "claude-sonnet-5-5" }
+    existing.permissions = [
+      { action: "*", resource: "*", effect: "allow" },
+      { action: "shell", resource: "git push *", effect: "deny" },
+    ]
+    const agents = resolveAgents(harness, { [AGENT_ID]: existing })
+    const agent = agents.get(AGENT_ID)
+
+    assert.deepEqual(agent.model, { providerID: "anthropic", id: "claude-sonnet-5-5" })
+    assert.deepEqual(agent.permissions, [
+      { action: "*", resource: "*", effect: "allow" },
+      { action: "shell", resource: "git push *", effect: "deny" },
+    ])
+    assert.equal(agent.system, AGENT_SYSTEM_PROMPT)
+  })
+})
+
+describe("claude mute instructions", () => {
+  it("separate allowed task tools from user-visible communication", async () => {
+    const harness = await setupPlugin()
+    const prompt: string = resolveAgents(harness).get(AGENT_ID).system
+
+    assert.match(prompt, /Talking to the user:/)
+    assert.match(prompt, /Doing the work:/)
+    assert.match(prompt, /talk to the user ONLY by calling `reply` or `silent`/i)
+    assert.match(prompt, /Never write ordinary assistant prose as a reply/i)
+    assert.match(prompt, /Text outside `reply`\/`silent` is not a valid reply/i)
+    assert.match(prompt, /task tools are fully available and expected/i)
+    for (const tool of ["read", "edit", "write", "patch", "glob", "grep", "shell", "skill", "subagent"]) {
+      assert.ok(prompt.includes(`\`${tool}\``), `prompt lists ${tool} as a task tool`)
+    }
+    assert.match(prompt, /MCP tools/)
+    assert.match(prompt, /not for talking to the user/i)
+    assert.match(prompt, /not your reply/i)
+  })
+
+  it("demand minimal reasoning, terse replies, no preamble or sign-off", async () => {
+    const harness = await setupPlugin()
+    const prompt: string = resolveAgents(harness).get(AGENT_ID).system
+
     assert.match(prompt, /`reply` is the only channel to the user/i)
     assert.match(prompt, /`text` may be empty/i)
-    assert.match(prompt, /Prefer `silent` over an empty `reply`/i)
+    assert.match(prompt, /prefer `silent` when there is nothing to say/i)
     assert.match(prompt, /end the turn at once/i)
     assert.match(prompt, /Terse: the fewest words or characters/i)
     assert.match(prompt, /No preamble/i)
     assert.match(prompt, /sign-off/i)
     assert.match(prompt, /Keep internal reasoning minimal/i)
-    assert.match(prompt, /never brainstorm, plan, or rehearse/i)
+    assert.match(prompt, /Do not brainstorm, plan aloud, or rehearse/i)
   })
 
-  it("ship a guard that repeats the two-tool and terseness contract", () => {
-    assert.match(AGENT_GUARD, /only by calling reply or silent/i)
-    assert.match(AGENT_GUARD, /every other tool is disabled/i)
-    assert.match(AGENT_GUARD, /never write text outside a tool call/i)
-    assert.match(AGENT_GUARD, /Minimal reasoning/i)
-    assert.match(AGENT_GUARD, /no preamble, no sign-off/i)
-    assert.match(AGENT_GUARD, /stop once reply or silent has delivered the result/i)
-  })
-})
-
-describe("claude mute permissions", () => {
-  it("deny every action first and allow only reply and silent after it", async () => {
+  it("preserve code, path, and warning fidelity", async () => {
     const harness = await setupPlugin()
-    const agent = resolveAgents(harness).get(AGENT_ID)
+    const prompt: string = resolveAgents(harness).get(AGENT_ID).system
 
-    assert.deepEqual(agent.permissions, [
-      { action: "*", resource: "*", effect: "deny" },
-      { action: "reply", resource: "*", effect: "allow" },
-      { action: "silent", resource: "*", effect: "allow" },
-    ])
-    assert.deepEqual(agent.permissions, AGENT_PERMISSION_RULES.map((rule) => ({ ...rule })))
-
-    const allowed = agent.permissions.filter((rule: Rule) => rule.effect !== "deny").map((rule: Rule) => rule.action)
-    assert.deepEqual(allowed, ["reply", "silent"], "the only allow rules must name the two communication tools")
+    assert.match(prompt, /only the code, diff, or command/i)
+    assert.match(prompt, /Preserve identifiers, paths, commands, code, errors, numbers, and URLs verbatim/i)
+    assert.match(prompt, /Security or data-loss warnings: always give them/i)
+    assert.match(prompt, /Never drop a necessary warning to save tokens/i)
   })
 
-  it("block all other actions under the real base policy", async () => {
-    const harness = await setupPlugin()
-    const agent = resolveAgents(harness).get(AGENT_ID)
-    const policy: Rule[] = [...Agent.Info.default(Agent.ID.make(AGENT_ID)).permissions, ...agent.permissions]
-
-    for (const action of ["reply", "silent"]) {
-      assert.equal(effectiveEffect(policy, action, "*"), "allow", action)
-    }
-
-    const blocked = [
-      "read",
-      "edit",
-      "write",
-      "patch",
-      "glob",
-      "grep",
-      "shell",
-      "bash",
-      "webfetch",
-      "websearch",
-      "question",
-      "subagent",
-      "task",
-      "skill",
-      "execute",
-      "external_directory",
-      "generate_image",
-      "lsp",
-      "todo",
-      "mcp_server_tool",
-      "some_future_tool",
-    ]
-    for (const action of blocked) {
-      assert.equal(effectiveEffect(policy, action, "*"), "deny", action)
-      assert.equal(effectiveEffect(policy, action, "some/resource"), "deny", action)
-    }
-    assert.equal(effectiveEffect(policy, "read", ".env"), "deny")
+  it("ship a guard that repeats the task-tool and communication split", () => {
+    assert.match(AGENT_GUARD, /Talk to the user only through the reply and silent tools/i)
+    assert.match(AGENT_GUARD, /never write ordinary assistant prose as a reply/i)
+    assert.match(AGENT_GUARD, /Task tools \(files, shell, search, web, MCP, and the others offered\) are allowed and expected/i)
+    assert.match(AGENT_GUARD, /not a way to talk to the user/i)
+    assert.match(AGENT_GUARD, /Minimal internal reasoning/i)
+    assert.match(AGENT_GUARD, /no preamble or sign-off/i)
+    assert.match(AGENT_GUARD, /Keep code, paths, commands, errors, and necessary safety warnings exact and complete/i)
   })
 })
 
