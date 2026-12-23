@@ -1,28 +1,35 @@
 {
   "name": "opencode-claude-mute",
   "version": "0.1.0",
-  "description": "A single aggressive token-saving output mode with simple on/off controls.",
+  "description": "Token-saving OpenCode agent `claude mute` that talks only through the reply and silent tools, plus a simple mute mode for regular agents.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "files": [
     "src",
-    "skill"
+    "skill",
+    "examples"
   ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test",
+    "check": "npm run typecheck && npm test"
+  },
   "dependencies": {
     "@opencode/plugin": "latest"
   },
   "keywords": [
     "opencode",
     "plugin",
+    "agent",
     "skill",
     "verbosity",
     "claude-mute"
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

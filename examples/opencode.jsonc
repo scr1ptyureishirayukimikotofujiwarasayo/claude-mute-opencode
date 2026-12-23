@@ -1,0 +1,9 @@
+// Copy to `opencode.jsonc` in a project or to `~/.config/opencode/opencode.jsonc`
+// and point `plugins` at this checkout.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/absolute/path/to/claude-mute-opencode"],
+  // Optional: start new sessions on the token-frugal agent. It can only talk to the
+  // user through the `reply` and `silent` tools; every other tool is denied for it.
+  "default_agent": "claude mute"
+}
