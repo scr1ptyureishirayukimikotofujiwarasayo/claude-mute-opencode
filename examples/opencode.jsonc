@@ -1,16 +1,17 @@
-// Copy to `opencode.jsonc` in a project or to `~/.config/opencode/opencode.jsonc`
-// (`%USERPROFILE%\.config\opencode\opencode.jsonc` on Windows). See README.md for
-// install/remove steps and the config locations per platform.
+// Working local-checkout install (the package is not published to npm yet).
+// Copy to `opencode.jsonc` in a project or to the global config:
+//   Windows:       %USERPROFILE%\.config\opencode\opencode.jsonc
+//   macOS / Linux: ~/.config/opencode/opencode.jsonc
+// This example uses the checkout path on the current Windows machine; elsewhere
+// use your own absolute directory path with forward slashes.
 {
   "$schema": "https://opencode.ai/config.json",
-  // Local checkout: use the absolute directory path. On Windows prefer forward
-  // slashes, e.g. "C:/Users/you/Documents/GitHub/claude-mute-opencode".
-  // Published package: run `opencode plugin add opencode-claude-mute` instead,
-  // which writes "opencode-claude-mute" here for you.
-  "plugins": ["/absolute/path/to/claude-mute-opencode"],
-  // Optional: start new sessions on the token-frugal agent. It keeps the normal
-  // task tools (files, shell, search, MCP, ...) and talks to the user only through
-  // the `reply` and `silent` tools. Note the previous value before changing it so
-  // you can restore it when removing the plugin.
-  "default_agent": "claude mute"
+  "plugins": ["C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"],
+  // Do NOT also list "opencode-claude-mute" here until that package is published;
+  // OpenCode would try npm and fail with a 404.
+  //
+  // Optional: only if you want `claude mute` as the default for new sessions.
+  // Not needed to test it: select `claude mute` from the agent picker instead.
+  // Record the previous value before replacing it so you can restore it on removal.
+  // "default_agent": "claude mute"
 }

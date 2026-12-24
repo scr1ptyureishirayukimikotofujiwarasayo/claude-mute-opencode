@@ -5,58 +5,98 @@ An [OpenCode](https://opencode.ai) plugin that reduces output-token usage in two
 1. **The `claude mute` agent** — an additional agent with full access to the normal task tools (files, shell, search, web, MCP, and so on) that talks to the user only through two tools, `reply` and `silent`. Its system prompt demands minimal internal reasoning and terse user-facing text with no preamble or sign-off.
 2. **Mute mode for regular agents** — a context directive (on by default) toggled at runtime with `/mute`. It does not restrict tools.
 
+> **The package is not published to npm.** `opencode plugin add opencode-claude-mute` currently fails with `NpmInstallFailedError ... 404 GET https://registry.npmjs.org/opencode-claude-mute`. Install from this local checkout instead; see [Install](#install-local-checkout-works-now) and [Troubleshooting](#troubleshooting).
+
 ## Prerequisites
 
 - **OpenCode V2.** The plugin uses the V2 `@opencode/plugin` API (built against `@opencode/plugin` 2.6.0) and is not a V1 plugin. Check with `opencode --version`.
-- **Installing as a package:** only the `opencode` CLI. It downloads the plugin and registers it for you.
-- **Installing from this checkout:** Node.js 22.18 or newer and npm (to run `npm install`; the same Node runs the tests), plus Git or a downloaded ZIP to obtain the folder.
+- **Node.js 22.18 or newer and npm** for the local-checkout install (to run `npm install`; the same Node runs the tests).
+- A copy of this checkout on disk. OpenCode loads local plugin entries from `opencode.json(c)` when they are configured directly; official docs state configured local paths must be directories and are not accepted by `opencode plugin add`.
 - No API keys, accounts, or services are needed by the plugin itself.
 
-## Install
+## Install (local checkout, works now)
 
-Use one method. Adding the plugin in more than one config file installs it more than once, so if you already added it, skip to the next section.
+OpenCode's [plugins documentation](https://opencode.ai/docs/plugins) supports local plugin directories in the `plugins` array of `opencode.json(c)`, alongside published packages. This is the working install method until the package is published. The placeholder package name `opencode-claude-mute` must **not** be listed at the same time.
 
-### Option A — published package (recommended)
+### Windows: exact steps for this checkout
 
-```sh
-opencode plugin add opencode-claude-mute
-```
+- Checkout: `C:\Users\Administrator\Documents\GitHub\claude-mute-opencode`
+- Plugin value to use in config (forward slashes): `C:/Users/Administrator/Documents/GitHub/claude-mute-opencode`
+- Global config file: `C:\Users\Administrator\.config\opencode\opencode.jsonc`
 
-This is the standard OpenCode package-plugin install. It adds the plugin to your global config (OpenCode manages the config edit and package cache). A bare name stays on the installed version; use `opencode plugin add opencode-claude-mute@latest` if you want it to follow the latest release, or `opencode-claude-mute@0.1.0` to pin an exact version.
+1. **Install the checkout's dependencies.** In PowerShell or Command Prompt:
 
-Equivalent manual edit of the global config file (only if you prefer not to use the CLI):
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-claude-mute"]
-}
-```
-
-### Option B — local checkout
-
-1. Get this repository onto disk and note its absolute path, for example `C:\Users\you\Documents\GitHub\claude-mute-opencode` or `/home/you/src/claude-mute-opencode`.
-2. Install its dependencies. `npm install` installs the runtime dependency (`@opencode/plugin`) and the development tooling (TypeScript and Node types) into `node_modules/`, which is git-ignored:
-
-   ```sh
-   cd /absolute/path/to/claude-mute-opencode
+   ```powershell
+   cd C:\Users\Administrator\Documents\GitHub\claude-mute-opencode
    npm install
    ```
 
-3. Add the **absolute directory path** (not `src/index.ts`) to `plugins` in your global or project config. On Windows, use forward slashes or doubled backslashes so the JSON stays valid:
+   This installs `@opencode/plugin` and the development tooling into this checkout's `node_modules/` (git-ignored). It does not install anything from npm for `opencode-claude-mute`, because the plugin is loaded from the local directory.
+
+2. **Edit the OpenCode config.** Open the global config; create the folder and file if they do not exist:
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:USERPROFILE\.config\opencode" | Out-Null
+   notepad "$env:USERPROFILE\.config\opencode\opencode.jsonc"
+   ```
+
+   If the file is new or empty, put exactly:
 
    ```jsonc
    {
      "$schema": "https://opencode.ai/config.json",
-     "plugins": ["C:/Users/you/Documents/GitHub/claude-mute-opencode"]
+     "plugins": ["C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"]
    }
    ```
 
-   On macOS and Linux use the POSIX path, for example `"/home/you/src/claude-mute-opencode"`. Relative paths resolve from the config file that contains them, but an absolute path avoids confusion. A path to a single file is skipped; it must be the plugin directory.
+   If the file already exists, keep all existing keys and entries:
+   - If it has a `"plugins": [ ... ]` array, add `"C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"` as one more item in that array.
+   - If it has no `"plugins"` key, add `"plugins": ["C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"]` next to the existing keys.
 
-4. Do not also list `opencode-claude-mute` by package name. Use either Option A or Option B, not both.
+   The result looks like this with other plugins present:
 
-A complete project/global example, including the optional default agent, is in [`examples/opencode.jsonc`](examples/opencode.jsonc).
+   ```jsonc
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "plugins": [
+       "some-other-plugin",
+       "C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"
+     ]
+   }
+   ```
+
+   Rules for this entry:
+   - Use the **absolute local directory path** with forward slashes. In JSON, unescaped `\` starts an escape, so `C:\Users\...` will not work; use `C:/Users/...` or double every backslash (`C:\\Users\\...`).
+   - Point at the directory only — not `src/index.ts` and not the npm package name `opencode-claude-mute`.
+   - Add it in **one** config file. Do not list it in both the global file and a project file; `plugins` arrays from applicable config files are combined, so the plugin would be mounted twice.
+   - **Do not change `default_agent` for testing.** No `default_agent` edit is required to try the plugin; select `claude mute` per session. Only add it later if you want it as the default (see [Enable the `claude mute` agent](#enable-the-claude-mute-agent)).
+   - A project config (`<project>\opencode.jsonc` or `<project>\.opencode\opencode.jsonc`) works too; the same `plugins` entry is all that is needed. Relative paths resolve from the config file that contains them, but an absolute path avoids confusion.
+
+3. **Reload or restart OpenCode.** OpenCode watches config files and reloads plugins live. Run `/reload` in OpenCode, or close and reopen the OpenCode app/client. If `claude mute` still does not appear, close OpenCode completely and open it again (config changes are normally picked up live; a restart is the fallback for local plugin directories).
+
+4. **Select `claude mute`.** In OpenCode, open the agent picker and choose `claude mute` (it is registered with mode `all`, so it is also available as a subagent). There is nothing else to configure.
+
+5. **Verify.** See [Verify the installation](#verify-the-installation).
+
+### macOS and Linux: local checkout
+
+Same steps with your POSIX checkout path, for example `/home/you/src/claude-mute-opencode`:
+
+```sh
+cd /home/you/src/claude-mute-opencode
+npm install
+```
+
+Edit `~/.config/opencode/opencode.jsonc` (or a project `opencode.jsonc` / `.opencode/opencode.jsonc`) and add the absolute path:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/home/you/src/claude-mute-opencode"]
+}
+```
+
+Then run `/reload` (or restart the client) and select `claude mute`. Do not use `~` in the plugin path; write the full absolute path.
 
 ### Where the config file lives
 
@@ -64,36 +104,43 @@ OpenCode reads JSON or JSONC (`opencode.json` or `opencode.jsonc`; JSONC adds co
 
 | Scope | macOS / Linux | Windows |
 | --- | --- | --- |
-| Global (all projects, where `opencode plugin add` writes) | `~/.config/opencode/opencode.jsonc` (or `.json`) | `%USERPROFILE%\.config\opencode\opencode.jsonc` (or `.json`), e.g. `C:\Users\you\.config\opencode\opencode.jsonc` |
-| Project (this project only) | `<project>/opencode.jsonc` or `<project>/.opencode/opencode.jsonc` | same, e.g. `C:\work\app\opencode.jsonc` |
+| Global (all projects) | `~/.config/opencode/opencode.jsonc` (or `.json`) | `%USERPROFILE%\.config\opencode\opencode.jsonc` (or `.json`), e.g. `C:\Users\Administrator\.config\opencode\opencode.jsonc` |
+| Project (this project only) | `<project>/opencode.jsonc` or `<project>/.opencode/opencode.jsonc` | same, e.g. `C:\work\app\opencode.jsonc` or `C:\work\app\.opencode\opencode.jsonc` |
 | System (managed by an administrator, optional) | Linux `/etc/opencode/opencode.json(c)`; macOS `/Library/Application Support/opencode/opencode.json(c)` | `%ProgramData%\opencode\opencode.json(c)` |
 
 - `~` is your home directory (`$HOME` on macOS/Linux, `%USERPROFILE%` on Windows).
 - If no file exists, create `opencode.jsonc` with the snippet above.
-- Inside a project, a `.opencode/opencode.jsonc` overrides a direct `opencode.jsonc`; do not put the entry in both.
-- `plugins` arrays from different applicable config files are combined (lowest precedence first), so adding the plugin once is enough.
-- JSONC syntax is the same on every platform; only file paths and path separators differ.
+- Inside a project, a `.opencode/opencode.jsonc` overrides a direct `opencode.jsonc`; put the entry in only one file.
+- JSONC syntax is the same on every platform; only paths and path separators differ.
+
+### Installing as a published package (only after publishing)
+
+These commands are documented for completeness and **do not work yet** for this package because it is not on npm:
+
+```sh
+# Only after opencode-claude-mute is published:
+opencode plugin add opencode-claude-mute
+```
+
+That command installs global package plugins through npm. Manual equivalent, also only after publishing, is `"plugins": ["opencode-claude-mute"]` in the global config. Publishing has not been done as part of this work, so use the local-checkout method above.
 
 ### Enable the `claude mute` agent
 
-No extra configuration is required: once the plugin loads, the agent with id and display name `claude mute` is registered and selectable. Reload OpenCode after changing config: config and plugins are watched and reload live; run `/reload` in OpenCode if the new plugin or agent does not appear, or restart the client.
+No config change is required to use the agent for testing. Once the plugin loads, the agent with id and display name `claude mute` is registered; pick `claude mute` in the agent picker for a session, or launch it as a subagent from another agent.
 
-Use it either way:
+Optionally, make it the default agent for new sessions by adding `default_agent` to the same config file where the plugin entry lives:
 
-- **Per session:** pick `claude mute` in the agent picker, or launch it as a subagent from another agent.
-- **As the default for new sessions:** add `default_agent` to the same config file:
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"],
+  "default_agent": "claude mute"
+}
+```
 
-  ```jsonc
-  {
-    "$schema": "https://opencode.ai/config.json",
-    "plugins": ["opencode-claude-mute"],
-    "default_agent": "claude mute"
-  }
-  ```
+If `default_agent` already exists, replace its value and **write down the old value** (commonly `"build"` or `"plan"`); you need it to restore the previous default when removing the plugin. With no key, OpenCode uses `build` (or the first visible primary-capable agent).
 
-  If `default_agent` already exists, replace its value and **write down the old value** (commonly `"build"` or `"plan"`); you need it to restore the previous default when removing the plugin.
-
-Optional, and preserved by the plugin: set a model or other fields for the agent in the same config file. The plugin does not touch `permissions`, `model`, or other agent fields.
+Optional agent settings are preserved by the plugin (it does not touch `permissions`, `model`, or other agent fields):
 
 ```jsonc
 {
@@ -108,62 +155,78 @@ Optional, and preserved by the plugin: set a model or other fields for the agent
 
 ### Verify the installation
 
-1. Run `opencode plugin list`. It should include an entry for `opencode-claude-mute` (the plugin id is `claude-mute`) or, for a local checkout, the directory you added. `opencode api get /api/plugin` returns the same information as JSON.
-2. Run `opencode api get /api/agent`. The list should contain an entry with id and name `claude mute`.
+1. Confirm the global config (or project config) contains the local path in `plugins` and does not contain `opencode-claude-mute`.
+2. Run `opencode api get /api/agent`. The list should contain an entry with id and name `claude mute`. `opencode api get /api/plugin` (or `opencode plugin list`) should include the plugin (`claude-mute`).
 3. In OpenCode, select `claude mute` and try:
    - A task that needs tools, such as "read `package.json` and run the tests". It uses the normal task tools (`read`, `shell`, and so on), then gives its final message through the `reply` tool.
    - A simple question, such as "2+2?". The answer is a terse `reply` (for example `4`) with no preamble or sign-off.
    - A turn that needs no answer, such as "stop after checking whether `README.md` exists". It calls `silent`, so no user-visible text is shown.
 4. Check that normal agents are unaffected: a regular `build` session still has its usual tools, and `claude mute` is the only agent that uses `reply`/`silent`.
 
-If the plugin does not appear, check that the config file is in the location above and is valid JSON/JSONC, that a local path is the plugin directory itself, then run `/reload`. OpenCode's server log is at `~/.local/share/opencode/log/opencode.log` (`%USERPROFILE%\.local\share\opencode\log\opencode.log` on Windows).
+If the plugin does not appear, confirm the config path and JSON/JSONC validity, confirm the checkout path is the directory that contains `package.json`, run `/reload`, and check the server log at `~/.local/share/opencode/log/opencode.log` (`%USERPROFILE%\.local\share\opencode\log\opencode.log` on Windows).
+
+## Troubleshooting
+
+### `NpmInstallFailedError ... 404 GET https://registry.npmjs.org/opencode-claude-mute`
+
+OpenCode tried to install the **npm package** `opencode-claude-mute` and npm returned 404 because the package has not been published. Seeing this means a config or command still refers to the package name.
+
+Fix:
+
+1. Do **not** run `opencode plugin add opencode-claude-mute`; it cannot work before publishing.
+2. Remove every `opencode-claude-mute` entry (including `opencode-claude-mute@0.1.0`, `@latest`, or any version) from the `plugins` array in every applicable config file: the global `%USERPROFILE%\.config\opencode\opencode.json(c)`, any project `opencode.json(c)`, and any `.opencode\opencode.json(c)`. Keep all other entries.
+3. In the same config file, add the local checkout directory path instead: `"C:/Users/Administrator/Documents/GitHub/claude-mute-opencode"` (after running `npm install` in the checkout).
+4. Run `/reload` in OpenCode, or close and reopen it.
+
+On Windows, find leftover package-name entries with:
+
+```powershell
+Select-String -Path "$env:USERPROFILE\.config\opencode\opencode.json*" -Pattern 'opencode-claude-mute'
+```
+
+(A match on the `C:/Users/Administrator/Documents/GitHub/claude-mute-opencode` directory path is expected because the directory name contains the same words; the entry to remove is the quoted package name `"opencode-claude-mute"` without a drive path.)
+
+- If `opencode plugin add opencode-claude-mute` failed with the 404, nothing was installed; no `opencode plugin remove` is needed. Fix the config as above.
+- `opencode plugin remove opencode-claude-mute` is only for a package that was successfully added after publishing; it is not a fix for this 404 and does not remove local directory entries.
+- If the 404 persists after the config is fixed, another config file still lists the package name, or a configured project directory still has it. Search global and project configs for `"opencode-claude-mute"`.
+
+### Plugin not listed / `claude mute` missing
+
+Check the config path in the table above, ensure the path is the plugin directory (not a file), ensure JSONC is valid (quotes and commas), run `/reload` or restart OpenCode, and inspect `~/.local/share/opencode/log/opencode.log`.
 
 ## Remove / uninstall
 
-Follow the section that matches how you installed it. None of these steps delete this repository or unrelated configuration, and the plugin creates no generated files, database rows, or data directories. `/mute` state lives only in memory and disappears when the plugin unloads.
+### If installed from this local checkout (the current method)
 
-### If installed with `opencode plugin add` (global package)
+1. Open the config file where you added the path. Delete only the path string from `"plugins": [...]`; keep every other plugin entry. If the array becomes empty, leave `"plugins": []` or remove the key.
+2. If you never set `default_agent` (the default for testing), nothing to reset. If you did set `"default_agent": "claude mute"`, delete that key or restore the previous value, for example `"default_agent": "build"`. With no key, OpenCode falls back to `build` / the first visible primary-capable agent.
+3. If you added `agents["claude mute"]` overrides, delete that entry.
+4. Run `/reload` in OpenCode, or close and reopen it.
+5. Optional dependency cleanup inside the checkout (the plugin itself creates no files and removing the entry never deletes the checkout):
 
-1. Remove the package plugin:
-
-   ```sh
-   opencode plugin remove opencode-claude-mute
+   ```powershell
+   Remove-Item -Recurse -Force C:\Users\Administrator\Documents\GitHub\claude-mute-opencode\node_modules
    ```
 
-   If `opencode plugin list` shows it with a version or tag (for example `opencode-claude-mute@0.1.0`), pass that exact target to `remove`. This deletes the plugin's entry from the global config and OpenCode stops loading and updating it. It does not edit project configs. OpenCode manages the installed package in its own plugin cache, so there is no separate dependency folder for you to delete.
-2. Restore the default agent if you changed it. `opencode plugin remove` does not edit `default_agent`. In the config file where you added `"default_agent": "claude mute"`, either delete that line or set it back to the previous agent, for example:
+   On macOS/Linux use `rm -rf /home/you/src/claude-mute-opencode/node_modules`. You may also delete the whole checkout folder once the config entry is gone.
 
-   ```jsonc
-   "default_agent": "build"
-   ```
+### If installed as a published package (only after publishing)
 
-   With no `default_agent` key, OpenCode uses `build` (or the first visible primary-capable agent). If you did not add the key, nothing to do.
-3. If you added `agents["claude mute"]` overrides (model, permissions, and so on), delete that entry from the config; it is inert once the plugin is gone.
-4. Check that no project or global config still lists `opencode-claude-mute` in `plugins`. Delete only that array item if present; leave every other plugin entry in place.
-5. Run `/reload` in OpenCode (or restart the client).
-
-### If installed from a local checkout
-
-1. Open the config file where you added the checkout path. Delete only that path string from the `plugins` array; keep all other entries. If the array becomes empty you may leave `"plugins": []` or remove the field.
-2. Restore `default_agent` as described in step 2 above if you set it to `claude mute`, and delete any `agents["claude mute"]` overrides.
-3. Run `/reload` in OpenCode (or restart the client). Remove the folder from disk only if you no longer want the source.
-4. Optional cleanup of the checkout's dependencies and generated tooling:
-
-   ```sh
-   cd /absolute/path/to/claude-mute-opencode
-   rm -rf node_modules        # PowerShell: Remove-Item -Recurse -Force node_modules
-   ```
-
-   Deleting `node_modules` or the whole checkout removes the dependency folder that `npm install` created. The repository itself is never removed by OpenCode or by the plugin.
+1. Run `opencode plugin remove opencode-claude-mute` (or the exact versioned target shown by `opencode plugin list`). This is the counterpart of `opencode plugin add` and removes the global package entry; OpenCode manages its package cache.
+2. Reset `default_agent` as described in step 2 above if you changed it.
+3. Delete any `agents["claude mute"]` overrides.
+4. Check project/global configs for leftover `opencode-claude-mute` entries and remove only those array items.
+5. Run `/reload` or restart OpenCode.
 
 ### Verify the removal
 
-1. `opencode plugin list` no longer shows `opencode-claude-mute` or the checkout path, and `opencode api get /api/plugin` does not list `claude-mute`.
+1. The config file(s) no longer contain the checkout path or `opencode-claude-mute` in `plugins`.
 2. `opencode api get /api/agent` no longer contains `claude mute`, and the agent no longer appears in the agent picker.
-3. `/mute` and `/unmute` are no longer registered commands, and regular agents no longer receive the mute directive (they return to their normal output style).
-4. New sessions use your restored default agent, not a missing `claude mute` entry.
+3. `opencode api get /api/plugin` no longer lists `claude-mute`.
+4. `/mute` and `/unmute` are no longer registered commands, and regular agents no longer receive the mute directive.
+5. New sessions use your restored default agent (or `build` if no `default_agent` key was set).
 
-If `claude mute` still appears, search every applicable config file above for `opencode-claude-mute` and the checkout path, remove the stale `plugins` item (and any leftover `default_agent`/`agents` entry), then run `/reload`.
+If `claude mute` still appears, search every applicable config file for the checkout path or `opencode-claude-mute`, remove the stale `plugins` item (and any leftover `default_agent`/`agents` entry), then run `/reload`.
 
 ## The `claude mute` agent
 
@@ -255,7 +318,7 @@ The toggle only affects the directive given to regular agents. The `claude mute`
 - `reply` is capped at 2000 characters (Unicode code points after trimming). Longer input fails with an error instead of being truncated.
 - The plugin writes `name`, `description`, `mode`, `hidden`, `color`, and `system` for `claude mute`. It does not touch that agent's `permissions`, `model`, or other fields, so your configuration for them is preserved.
 - Other plugins that register tools named `reply` or `silent` will conflict with these names.
-- Installation and removal intentionally use the official `opencode plugin` CLI and documented config snippets instead of an npm script that rewrites user config: OpenCode config files may be JSONC with comments, trailing commas, and platform-specific paths, and the CLI already edits them safely.
+- Installation and removal intentionally use the official config/CLI methods instead of an npm script that rewrites user config: OpenCode config files may be JSONC with comments and trailing commas, and the standard `opencode plugin` CLI only manages published package plugins, not local directories.
 
 ## Development
 
